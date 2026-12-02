@@ -1,0 +1,33 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: torneos_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - datos:/var/lib/postgresql/data
+      # La primera vez que se crea la base, PostgreSQL ejecuta estos scripts en orden:
+      # crea las 7 tablas y carga los datos de prueba (usuarios, equipos, torneo y partidos)
+      - ./docs/00_crear_tablas.sql:/docker-entrypoint-initdb.d/00_crear_tablas.sql
+      - ./docs/02_datos_prueba.sql:/docker-entrypoint-initdb.d/02_datos_prueba.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d torneos_db"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/torneos_db
+      DB_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "8080:8080"
+
+volumes:
+  datos:
